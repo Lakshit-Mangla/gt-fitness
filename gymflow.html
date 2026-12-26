@@ -1,0 +1,438 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>GymFlow — Member Manager</title>
+<meta name="claude:search" content="GymFlow is a gym membership manager for gym owners (GT Fitness). You add a member's name, phone, a 1-month or 3-month plan, an optional personal trainer (PT) add-on, and a start date, and it auto-calculates the expiry date, flags members with dues in the next 3 days or overdue, lets you mark payment received by months paid (which renews the membership and recalculates the fee), call a member or message them on WhatsApp directly, and chat with a bot using commands like 'report' for live stats or 'paid <name> 1' / 'paid <name> 3' to mark a payment. Dark dashboard with gradient accents styled like a fitness-brand app, works like a mini gym CRM or WhatsApp-bot admin panel.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#0a0a0d; --card:#16171d; --card2:#1d1e26; --text:#f3f4f6; --muted:#9398a6;
+  --accent:#f5b833; --accent2:#ff8a3d; --green:#22c55e; --red:#ef4444; --border:#2a2b33;
+  color-scheme: dark;
+}
+@media (prefers-color-scheme: light){
+  :root:not([data-theme="dark"]){
+    --bg:#f4f5f7; --card:#ffffff; --card2:#eef0f3; --text:#17181c; --muted:#6b7280;
+    --border:#e2e4e9; color-scheme: light;
+  }
+}
+:root[data-theme="dark"]{ --bg:#0a0a0d; --card:#15161b; --card2:#1d1e25; --text:#f3f4f6; --muted:#9398a6; --border:#2a2b33; color-scheme: dark; }
+*{box-sizing:border-box}
+html,body{height:100%}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{
+  margin:0; background:var(--bg); color:var(--text);
+  font-family:'Poppins',-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
+  padding-top:env(safe-area-inset-top,0px); padding-bottom:env(safe-area-inset-bottom,0px);
+}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--bg)}
+.wrap{max-width:480px;margin:0 auto;padding:16px 16px 90px}
+header{display:flex;align-items:center;justify-content:space-between;margin-bottom:18px}
+h1{font-size:23px;margin:0;font-weight:800;letter-spacing:-.02em;
+  background:linear-gradient(90deg,var(--accent),var(--accent2));
+  -webkit-background-clip:text;background-clip:text;color:transparent}
+.live{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--green)}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--green);box-shadow:0 0 6px var(--green)}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px}
+.card{background:linear-gradient(160deg,var(--card),var(--card2));border:1px solid var(--border);
+  border-radius:16px;padding:16px;box-shadow:0 4px 14px rgba(0,0,0,.25)}
+.card .lbl{font-size:12px;color:var(--muted);margin-bottom:4px}
+.card .val{font-size:24px;font-weight:800}
+.val.red{color:var(--red)} .val.green{color:var(--green)} .val.accent{color:var(--accent)}
+.section-title{font-size:14px;font-weight:700;margin:18px 0 8px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
+.mcard{background:var(--card2);border:1px solid var(--border);border-radius:14px;padding:13px 14px;margin-bottom:9px;display:flex;justify-content:space-between;align-items:center;gap:10px;box-shadow:0 2px 8px rgba(0,0,0,.18)}
+.mcard .name{font-weight:700}
+.mcard .meta{font-size:12px;color:var(--muted)}
+.pill{font-size:11px;padding:2px 8px;border-radius:999px;font-weight:700}
+.pill.due{background:rgba(239,68,68,.15);color:var(--red)}
+.pill.ok{background:rgba(34,197,94,.15);color:var(--green)}
+.btn{border:none;border-radius:11px;padding:10px 14px;font-weight:700;font-size:13px;cursor:pointer;transition:transform .1s}
+.btn:active{transform:scale(.96)}
+.btn.green{background:linear-gradient(135deg,#22c55e,#16a34a);color:#06230f;box-shadow:0 3px 10px rgba(34,197,94,.3)}
+.btn.accent{background:linear-gradient(135deg,var(--accent),var(--accent2));color:#2a1200;box-shadow:0 3px 10px rgba(245,184,51,.3)}
+.btn.ghost{background:transparent;border:1px solid var(--border);color:var(--text)}
+.btn.full{width:100%;margin-top:6px}
+input,select{
+  width:100%;padding:11px;border-radius:10px;border:1px solid var(--border);
+  background:var(--card2);color:var(--text);font-size:14px;margin-bottom:8px
+}
+label{font-size:12px;color:var(--muted);display:block;margin-bottom:4px}
+.tabs{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--border);
+  display:flex;padding-bottom:env(safe-area-inset-bottom,0px)}
+.tab{flex:1;text-align:center;padding:12px 0;font-size:12px;color:var(--muted);cursor:pointer;transition:color .15s}
+.tab.active{color:var(--accent);font-weight:700;position:relative}
+.tab.active::after{content:"";position:absolute;bottom:2px;left:50%;transform:translateX(-50%);width:22px;height:3px;border-radius:3px;background:linear-gradient(90deg,var(--accent),var(--accent2))}
+.view{display:none}.view.active{display:block}
+.qr{width:120px;height:120px;border-radius:10px;margin:0 auto 10px;
+  background-image:repeating-linear-gradient(90deg,#111 0 8px,#fff 8px 16px),repeating-linear-gradient(0deg,#111 0 8px,transparent 8px 16px);
+  background-blend-mode:multiply;background-color:#fff}
+.center{text-align:center}
+.linkbox{display:flex;gap:6px;align-items:center;background:var(--card2);border:1px solid var(--border);
+  border-radius:10px;padding:8px 10px;font-size:12px;color:var(--muted);overflow:hidden}
+.linkbox span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1}
+.chatlog{background:var(--card2);border:1px solid var(--border);border-radius:12px;padding:10px;
+  min-height:260px;display:flex;flex-direction:column;gap:8px;margin-bottom:8px;overflow-y:auto;max-height:50vh}
+.msg{max-width:85%;padding:9px 11px;border-radius:12px;font-size:13px;white-space:pre-wrap}
+.msg.me{align-self:flex-end;background:#0c5c3a;color:#eafff4}
+.msg.bot{align-self:flex-start;background:var(--card);border:1px solid var(--border)}
+.chatrow{display:flex;gap:8px}
+.chatrow input{margin-bottom:0}
+.empty{color:var(--muted);font-size:13px;text-align:center;padding:16px 0}
+.modalbg{position:fixed;inset:0;background:rgba(0,0,0,.6);display:none;align-items:center;justify-content:center;z-index:50;padding:16px}
+.modalbg.show{display:flex}
+.modal{background:var(--card);border:1px solid var(--border);border-radius:16px;padding:18px;max-width:340px;width:100%}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1 id="gymNameTitle">GymFlow</h1>
+    <div class="live"><span class="dot"></span>LIVE</div>
+  </header>
+
+  <!-- DASHBOARD -->
+  <div id="view-dash" class="view active">
+    <div class="grid2">
+      <div class="card"><div class="lbl">Active members</div><div class="val" id="statActive">0</div></div>
+      <div class="card"><div class="lbl">Fees baaki</div><div class="val red" id="statDue">0</div></div>
+      <div class="card"><div class="lbl">Pending amount</div><div class="val accent" id="statAmt">₹0</div></div>
+      <div class="card"><div class="lbl">Is mahine join</div><div class="val green" id="statJoin">0</div></div>
+    </div>
+    <div class="card" style="margin-bottom:14px"><div class="lbl">Total revenue (ab tak)</div><div class="val green" id="statRevenue">₹0</div></div>
+    <div class="section-title">Reminders (3 din pehle / expiry ke din)</div>
+    <div id="reminderList"></div>
+  </div>
+
+  <!-- MEMBERS -->
+  <div id="view-members" class="view">
+    <div class="section-title">Sabhi members</div>
+    <input id="memberSearch" placeholder="Naam ya number se dhundo" oninput="render()">
+    <div id="memberList"></div>
+  </div>
+
+  <!-- ADD MEMBER -->
+  <div id="view-add" class="view">
+    <div class="section-title">Naya member join (QR se)</div>
+    <div class="card center">
+      <div class="qr"></div>
+      <div class="linkbox"><span id="joinLink">gymflow.app/join/ironpulse</span>
+        <button class="btn ghost" onclick="copyLink()">Copy</button></div>
+    </div>
+    <div class="section-title">Ya form bharo</div>
+    <div class="card">
+      <label>Naam</label><input id="fName" placeholder="Rahul Sharma">
+      <label>WhatsApp number</label><input id="fPhone" placeholder="98765 43210">
+      <label>Plan</label>
+      <select id="fPlan">
+        <option value="30|1000">1 Month ₹1000</option>
+        <option value="90|2500">3 Months (ek saath) ₹2500</option>
+      </select>
+      <label>Personal Trainer (PT)?</label>
+      <select id="fPT">
+        <option value="0">Nahi</option>
+        <option value="1000">Haan — +₹1000</option>
+      </select>
+      <label>Start date</label><input id="fDate" type="date">
+      <button class="btn green full" id="addBtn" onclick="addMember()">Submit — Join karo</button>
+    </div>
+  </div>
+
+  <!-- BOT -->
+  <div id="view-bot" class="view">
+    <div class="section-title">Gym Bot</div>
+    <div class="chatlog" id="chatlog"></div>
+    <div class="chatrow">
+      <input id="chatInput" placeholder='type "report" ya "paid Rahul 1"' onkeydown="if(event.key==='Enter')sendChat()">
+      <button class="btn accent" onclick="sendChat()">➤</button>
+    </div>
+  </div>
+</div>
+
+<div class="tabs">
+  <div class="tab active" data-v="dash" onclick="showView('dash')">📊 Dashboard</div>
+  <div class="tab" data-v="members" onclick="showView('members')">👥 Members</div>
+  <div class="tab" data-v="add" onclick="openAddFresh()">➕ Add</div>
+  <div class="tab" data-v="bot" onclick="showView('bot')">🤖 Bot</div>
+</div>
+
+<div class="modalbg" id="welcomeModal">
+  <div class="modal">
+    <div style="font-weight:800;margin-bottom:8px">✅ Member joined!</div>
+    <div id="welcomeText" style="font-size:13px;white-space:pre-wrap;color:var(--muted)"></div>
+    <button class="btn accent full" onclick="sendWelcomeWA()">📲 WhatsApp pe bhejo</button>
+    <button class="btn green full" onclick="closeModal()">Theek hai</button>
+  </div>
+</div>
+
+<script>
+const DAY = 86400000;
+let members = [];
+try { const r = localStorage.getItem('gymflow_members'); members = r ? JSON.parse(r) : []; }
+catch(e){ members = []; }
+let gymName = 'GT Fitness';
+try { const n = localStorage.getItem('gymflow_name'); if(n) gymName = n; } catch(e){}
+document.getElementById('gymNameTitle').textContent = gymName;
+document.getElementById('joinLink').textContent = 'gymflow.app/join/' + gymName.toLowerCase().replace(/[^a-z0-9]/g,'');
+
+function save(){ try{ localStorage.setItem('gymflow_members', JSON.stringify(members)); }catch(e){} }
+function fmtDate(ts){ return new Date(ts).toLocaleDateString('en-GB',{day:'2-digit',month:'short',year:'numeric'}); }
+function daysLeft(exp){ return Math.ceil((exp - Date.now())/DAY); }
+
+function showView(v){
+  document.querySelectorAll('.view').forEach(el=>el.classList.remove('active'));
+  document.querySelectorAll('.tab').forEach(el=>el.classList.remove('active'));
+  document.getElementById('view-'+v).classList.add('active');
+  document.querySelector('.tab[data-v="'+v+'"]').classList.add('active');
+  if(v==='dash' || v==='members') render();
+  if(v==='add' && !editingId) document.getElementById('fDate').valueAsDate = new Date();
+}
+function openAddFresh(){
+  editingId = null;
+  document.getElementById('fName').value=''; document.getElementById('fPhone').value='';
+  document.getElementById('fPT').value='0'; document.getElementById('addBtn').textContent = 'Submit — Join karo';
+  showView('add');
+}
+
+function copyLink(){
+  const t = document.getElementById('joinLink').textContent;
+  navigator.clipboard && navigator.clipboard.writeText('https://'+t).catch(()=>{});
+}
+
+let editingId = null;
+function addMember(){
+  const name = document.getElementById('fName').value.trim();
+  const phone = document.getElementById('fPhone').value.trim();
+  const [days, baseAmt] = document.getElementById('fPlan').value.split('|').map(Number);
+  const ptFee = Number(document.getElementById('fPT').value) || 0;
+  const dateVal = document.getElementById('fDate').value;
+  if(!name || !phone || !dateVal){ alert('Sab details bharo'); return; }
+  const planLabel = days===30?'1 Month':'3 Month';
+  const amount = baseAmt + ptFee;
+  const clean = phone.replace(/\D/g,'');
+
+  if(editingId){
+    const m = members.find(x=>x.id===editingId);
+    if(m){ m.name=name; m.phone=phone; m.planDays=days; m.planLabel=planLabel; m.ptFee=ptFee; m.amount=amount; }
+    editingId=null; document.getElementById('addBtn').textContent='Submit — Join karo';
+    save(); showView('members'); return;
+  }
+
+  const dupe = members.find(x=>x.phone.replace(/\D/g,'')===clean);
+  if(dupe && dupe.active!==false){
+    alert(`${dupe.name} pehle se active member hai (${dupe.phone}). "Members" tab se Edit karo.`);
+    return;
+  }
+  const start = new Date(dateVal).getTime();
+  const expiry = start + days*DAY;
+  let m;
+  if(dupe){
+    dupe.active = true; dupe.name=name; dupe.planDays=days; dupe.planLabel=planLabel; dupe.ptFee=ptFee;
+    dupe.amount=amount; dupe.start=start; dupe.expiry=expiry; dupe.ptOwed=0;
+    dupe.totalPaid = (dupe.totalPaid||0) + amount;
+    m = dupe;
+  } else {
+    m = { id: Date.now(), name, phone, planDays: days, amount, ptFee, planLabel, start, expiry, active:true, totalPaid: amount, ptOwed:0 };
+    members.push(m);
+  }
+  save();
+  const welcome = `${dupe?'Welcome back':'Welcome'} to ${gymName}, ${name}! 💪\n${planLabel} plan shuru ho gaya hai.${ptFee?'\nPT (Personal Trainer) bhi add hai 🏋️':''}\n📅 Start: ${fmtDate(start)}\n⏳ Expiry: ${fmtDate(expiry)}\nExpiry se pehle hum WhatsApp pe yaad dila denge 🔥`;
+  document.getElementById('welcomeText').textContent = welcome;
+  document.getElementById('welcomeModal').classList.add('show');
+  window.lastWelcome = { phone, welcome };
+  document.getElementById('fName').value=''; document.getElementById('fPhone').value='';
+}
+function editMember(id){
+  const m = members.find(x=>x.id===id); if(!m) return;
+  editingId = id;
+  document.getElementById('fName').value = m.name;
+  document.getElementById('fPhone').value = m.phone;
+  document.getElementById('fPlan').value = m.planDays+'|'+(m.amount-(m.ptFee||0));
+  document.getElementById('fPT').value = m.ptFee ? String(m.ptFee) : '0';
+  document.getElementById('addBtn').textContent = 'Update karo';
+  showView('add');
+}
+function leaveMember(id){
+  const m = members.find(x=>x.id===id); if(!m) return;
+  m.active = false; save(); render();
+}
+function reactivateMember(id){
+  const m = members.find(x=>x.id===id); if(!m) return;
+  m.active = true; m.expiry = Date.now() + m.planDays*DAY; save(); render();
+}
+function closeModal(){ document.getElementById('welcomeModal').classList.remove('show'); showView('dash'); }
+
+function cyclesOverdue(m){
+  const dl = daysLeft(m.expiry);
+  if(dl > 3) return 0;
+  if(dl > 0) return 1;
+  return Math.floor((-dl)/m.planDays) + 1;
+}
+function pendingAmtFor(m){ return cyclesOverdue(m)*m.amount + (m.ptOwed||0); }
+function markPaid(id){
+  const m = members.find(x=>x.id===id); if(!m) return;
+  const cycles = Math.max(1, cyclesOverdue(m));
+  m.totalPaid = (m.totalPaid||0) + m.amount*cycles;
+  m.expiry = m.expiry + m.planDays*cycles*DAY; save(); render();
+}
+function markPaidMonths(id, months, paidAmt){
+  const m = members.find(x=>x.id===id); if(!m) return;
+  const days = months===3 ? 90 : 30;
+  const base = months===3 ? 2500 : 1000;
+  const full = base + (m.ptFee||0);
+  const amtPaid = (typeof paidAmt === 'number') ? paidAmt : full;
+  m.planDays = days; m.planLabel = months===3 ? '3 Month' : '1 Month';
+  m.amount = full;
+  if(amtPaid < full) m.ptOwed = (m.ptOwed||0) + (full-amtPaid);
+  m.totalPaid = (m.totalPaid||0) + amtPaid;
+  m.expiry = m.expiry + days*DAY; save(); render();
+}
+function settlePT(id){
+  const m = members.find(x=>x.id===id); if(!m || !m.ptOwed) return;
+  m.totalPaid = (m.totalPaid||0) + m.ptOwed; m.ptOwed = 0; save(); render();
+}
+function callMember(phone){ window.location.href = 'tel:' + phone.replace(/\s/g,''); }
+function waLink(phone, text){
+  const clean = phone.replace(/\D/g,'');
+  const num = clean.length===10 ? '91'+clean : clean;
+  return `https://wa.me/${num}?text=${encodeURIComponent(text)}`;
+}
+function sendWA(phone, text){ window.open(waLink(phone, text), '_blank'); }
+function sendWelcomeWA(){ if(window.lastWelcome) sendWA(window.lastWelcome.phone, window.lastWelcome.welcome); }
+function sendReminderWA(id){
+  const m = members.find(x=>x.id===id); if(!m) return;
+  const dl = daysLeft(m.expiry);
+  const msg = dl>0
+    ? `Hi ${m.name} 👋 aapka plan ${fmtDate(m.expiry)} ko khatam ho raha hai. Renew karein.\nPay ₹${m.amount}`
+    : `${m.name}, aapka plan khatam ho raha hai 💪\nPay ₹${m.amount}`;
+  sendWA(m.phone, msg);
+}
+
+function render(){
+  const live = members.filter(m=>m.active!==false);
+  const active = live.length;
+  const due = live.filter(m=>cyclesOverdue(m) > 0);
+  const pendingAmt = due.reduce((s,m)=>s+pendingAmtFor(m),0);
+  const totalRevenue = members.reduce((s,m)=>s+(m.totalPaid||0),0);
+  const thisMonth = live.filter(m=>{
+    const d = new Date(m.start); const n = new Date();
+    return d.getMonth()===n.getMonth() && d.getFullYear()===n.getFullYear();
+  }).length;
+  document.getElementById('statActive').textContent = active;
+  document.getElementById('statDue').textContent = due.length;
+  document.getElementById('statAmt').textContent = '₹' + pendingAmt.toLocaleString('en-IN');
+  document.getElementById('statJoin').textContent = thisMonth;
+  document.getElementById('statRevenue').textContent = '₹' + totalRevenue.toLocaleString('en-IN');
+
+  const rl = document.getElementById('reminderList');
+  rl.innerHTML = due.length ? '' : '<div class="empty">Koi reminder due nahi 🎉</div>';
+  due.sort((a,b)=>daysLeft(a.expiry)-daysLeft(b.expiry)).forEach(m=>{
+    const dl = daysLeft(m.expiry);
+    const cyc = cyclesOverdue(m);
+    const amt = pendingAmtFor(m);
+    const when = dl<0 ? (cyc>1 ? `${cyc} cycle overdue` : `${-dl} din overdue`) : dl===0 ? 'Aaj expiry' : `${dl} din mein expiry`;
+    rl.insertAdjacentHTML('beforeend', `<div class="mcard">
+      <div><div class="name">${m.name}</div><div class="meta">${when} · Pay ₹${amt} · ${m.phone}</div></div>
+      <div style="display:flex;gap:6px">
+        <button class="btn ghost" onclick="callMember('${m.phone}')">📞</button>
+        <button class="btn accent" onclick="sendReminderWA(${m.id})">📲</button>
+        <button class="btn green" onclick="markPaid(${m.id})">Paid</button>
+      </div></div>`);
+  });
+
+  const ml = document.getElementById('memberList');
+  if(ml){
+    const searchEl = document.getElementById('memberSearch');
+    const q = (searchEl ? searchEl.value : '').toLowerCase().trim();
+    const list = members.filter(m=>!q || m.name.toLowerCase().includes(q) || m.phone.replace(/\s/g,'').includes(q.replace(/\s/g,'')));
+    ml.innerHTML = members.length===0 ? '<div class="empty">Abhi koi member nahi. "Add" se shuru karo.</div>' : (list.length ? '' : '<div class="empty">Koi member nahi mila.</div>');
+    list.slice().reverse().forEach(m=>{
+      const isLeft = m.active===false;
+      const isDue = !isLeft && cyclesOverdue(m)>0;
+      const statusPill = isLeft ? `<span class="pill due">Left</span>` : `<span class="pill ${isDue?'due':'ok'}">${isDue?'Due':'Active'}</span>`;
+      ml.insertAdjacentHTML('beforeend', `<div class="mcard">
+        <div><div class="name">${m.name}${m.ptFee?' <span class="pill ok" style="margin-left:4px">PT</span>':''}${m.ptOwed?` <span class="pill due" style="margin-left:4px">PT baaki ₹${m.ptOwed}</span>`:''}</div><div class="meta">${m.planLabel} ₹${m.amount} · expiry ${fmtDate(m.expiry)} · ${m.phone}</div></div>
+        <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:flex-end">
+          ${statusPill}
+          <button class="btn ghost" onclick="callMember('${m.phone}')">📞</button>
+          <button class="btn ghost" onclick="editMember(${m.id})">✏️</button>
+          ${isLeft ? `<button class="btn green" onclick="reactivateMember(${m.id})">Active karo</button>` : `<button class="btn ghost" onclick="leaveMember(${m.id})">Left</button>`}
+        </div>
+      </div>`);
+    });
+  }
+}
+
+function pushChat(text, who){
+  const log = document.getElementById('chatlog');
+  log.insertAdjacentHTML('beforeend', `<div class="msg ${who}">${text}</div>`);
+  log.scrollTop = log.scrollHeight;
+}
+let awaitingPTChoice = null;
+function sendChat(){
+  const inp = document.getElementById('chatInput');
+  const text = inp.value.trim(); if(!text) return;
+  pushChat(text, 'me'); inp.value='';
+  const lower = text.toLowerCase().trim();
+  setTimeout(()=>{
+    if(awaitingPTChoice){
+      const ap = awaitingPTChoice; awaitingPTChoice = null;
+      const m = members.find(x=>x.id===ap.id);
+      if(!m){ pushChat('Member nahi mila.', 'bot'); return; }
+      const base = ap.months===3 ? 2500 : 1000;
+      const onlyGym = lower.startsWith('gym');
+      const paidAmt = onlyGym ? base : base + (m.ptFee||0);
+      markPaidMonths(m.id, ap.months, paidAmt);
+      pushChat(`✅ ₹${paidAmt} mila! ${m.name} ka plan ab ${fmtDate(m.expiry)} tak renewed.${onlyGym && m.ptFee ? `\nPT ke ₹${m.ptFee} abhi baaki hain (settle: paid ${m.name} pt).` : ''}`, 'bot');
+      return;
+    }
+    if(lower === 'report'){
+      const live = members.filter(m=>m.active!==false);
+      const active = live.length;
+      const due = live.filter(m=>cyclesOverdue(m)>0).length;
+      const joinedToday = live.filter(m=>new Date(m.start).toDateString()===new Date().toDateString()).length;
+      pushChat(`📊 ${gymName} · live\n👥 Active members: ${active}\n🆕 Aaj join: ${joinedToday}\n⏳ Fees baaki: ${due}`, 'bot');
+    } else if(lower.startsWith('paid ')){
+      const raw = text.slice(5).trim();
+      const tokens = raw.split(/\s+/);
+      const last = tokens[tokens.length-1];
+      let phoneFrag = null, monthsSel = null, ptOnly = false, nameQuery = raw;
+      if(tokens.length>1 && last.toLowerCase()==='pt'){ ptOnly = true; nameQuery = tokens.slice(0,-1).join(' '); }
+      else if(tokens.length>1 && (last==='1'||last==='3')){ monthsSel = Number(last); nameQuery = tokens.slice(0,-1).join(' '); }
+      else if(tokens.length>1 && /^\d{3,}$/.test(last)){ phoneFrag = last; nameQuery = tokens.slice(0,-1).join(' '); }
+      let matches = members.filter(x=>x.name.toLowerCase().includes(nameQuery.toLowerCase()));
+      if(phoneFrag) matches = matches.filter(x=>x.phone.replace(/\s/g,'').includes(phoneFrag));
+      if(matches.length === 0){
+        pushChat(`❌ "${nameQuery}" naam ka member nahi mila.`, 'bot');
+      } else if(matches.length > 1){
+        const list = matches.map((x,i)=>`${i+1}) ${x.name} — ${x.phone}`).join('\n');
+        const hint = matches[0].phone.replace(/\s/g,'').slice(-4);
+        pushChat(`⚠️ ${matches.length} "${nameQuery}" mile:\n${list}\nPhone ke aakhri digits bhi likho, jaise: paid ${nameQuery} ${hint}`, 'bot');
+      } else if(ptOnly){
+        const m = matches[0];
+        if(!m.ptOwed){ pushChat(`${m.name} ka PT ka koi baaki nahi hai.`, 'bot'); }
+        else { settlePT(m.id); pushChat(`✅ PT ke ₹${m.ptOwed} settle ho gaye, ${m.name}.`, 'bot'); }
+      } else if(monthsSel === null){
+        pushChat(`${matches[0].name} ke liye kitne mahine ka payment mila?\nLikho: paid ${matches[0].name} 1  (₹1000)\nya: paid ${matches[0].name} 3  (₹2500)`, 'bot');
+      } else if(matches[0].ptFee){
+        awaitingPTChoice = { id: matches[0].id, months: monthsSel };
+        const base = monthsSel===3?2500:1000;
+        pushChat(`${matches[0].name} ke PT bhi hai. Kitna mila?\nLikho "gym" (sirf ₹${base}) ya "dono" (₹${base+matches[0].ptFee})`, 'bot');
+      } else {
+        markPaidMonths(matches[0].id, monthsSel);
+        const m = matches[0];
+        pushChat(`✅ Payment mila! ${m.name} — ${monthsSel===3?'3 Month ₹2500':'1 Month ₹1000'}.\nPlan ab ${fmtDate(m.expiry)} tak renewed.`, 'bot');
+      }
+    } else {
+      pushChat('Commands: "report", "paid <naam> <1/3>" (payment), ya "paid <naam> pt" (sirf PT settle).', 'bot');
+    }
+  }, 300);
+}
+pushChat('Hi! Main Gym Bot hu. "report", "paid <naam> <1/3>" ya "paid <naam> pt" likh ke bhejo.', 'bot');
+
+render();
+</script>
+</body>
+</html>
