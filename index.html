@@ -215,7 +215,11 @@ function addMember(){
 
   if(editingId){
     const m = members.find(x=>x.id===editingId);
-    if(m){ m.name=name; m.phone=phone; m.planDays=days; m.planLabel=planLabel; m.ptFee=ptFee; m.amount=amount; }
+    if(m){
+      m.name=name; m.phone=phone; m.planDays=days; m.planLabel=planLabel; m.ptFee=ptFee; m.amount=amount;
+      const newStart = new Date(dateVal).getTime();
+      m.start = newStart; m.expiry = newStart + days*DAY;
+    }
     editingId=null; document.getElementById('addBtn').textContent='Submit — Join karo';
     save(); showView('members'); return;
   }
@@ -251,6 +255,7 @@ function editMember(id){
   document.getElementById('fPhone').value = m.phone;
   document.getElementById('fPlan').value = m.planDays+'|'+(m.amount-(m.ptFee||0));
   document.getElementById('fPT').value = m.ptFee ? String(m.ptFee) : '0';
+  document.getElementById('fDate').valueAsDate = new Date(m.start);
   document.getElementById('addBtn').textContent = 'Update karo';
   showView('add');
 }
