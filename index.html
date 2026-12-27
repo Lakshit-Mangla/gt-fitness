@@ -49,6 +49,8 @@ h1{font-size:23px;margin:0;font-weight:800;letter-spacing:-.02em;
 .pill{font-size:11px;padding:2px 8px;border-radius:999px;font-weight:700}
 .pill.due{background:rgba(239,68,68,.15);color:var(--red)}
 .pill.ok{background:rgba(34,197,94,.15);color:var(--green)}
+.avatar{width:38px;height:38px;border-radius:50%;object-fit:cover;flex-shrink:0;border:1px solid var(--border)}
+.avatar-ph{width:38px;height:38px;border-radius:50%;flex-shrink:0;display:flex;align-items:center;justify-content:center;background:var(--card2);border:1px solid var(--border);font-weight:700;color:var(--muted);font-size:14px}
 .btn{border:none;border-radius:11px;padding:10px 14px;font-weight:700;font-size:13px;cursor:pointer;transition:transform .1s}
 .btn:active{transform:scale(.96)}
 .btn.green{background:linear-gradient(135deg,#22c55e,#16a34a);color:#06230f;box-shadow:0 3px 10px rgba(34,197,94,.3)}
@@ -66,9 +68,8 @@ label{font-size:12px;color:var(--muted);display:block;margin-bottom:4px}
 .tab.active{color:var(--accent);font-weight:700;position:relative}
 .tab.active::after{content:"";position:absolute;bottom:2px;left:50%;transform:translateX(-50%);width:22px;height:3px;border-radius:3px;background:linear-gradient(90deg,var(--accent),var(--accent2))}
 .view{display:none}.view.active{display:block}
-.qr{width:120px;height:120px;border-radius:10px;margin:0 auto 10px;
-  background-image:repeating-linear-gradient(90deg,#111 0 8px,#fff 8px 16px),repeating-linear-gradient(0deg,#111 0 8px,transparent 8px 16px);
-  background-blend-mode:multiply;background-color:#fff}
+.qr{width:140px;height:140px;border-radius:10px;margin:0 auto 10px;background:#fff;display:flex;align-items:center;justify-content:center;padding:8px}
+.qr img, .qr canvas{display:block}
 .center{text-align:center}
 .linkbox{display:flex;gap:6px;align-items:center;background:var(--card2);border:1px solid var(--border);
   border-radius:10px;padding:8px 10px;font-size:12px;color:var(--muted);overflow:hidden}
@@ -85,6 +86,7 @@ label{font-size:12px;color:var(--muted);display:block;margin-bottom:4px}
 .modalbg.show{display:flex}
 .modal{background:var(--card);border:1px solid var(--border);border-radius:16px;padding:18px;max-width:340px;width:100%}
 </style>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 </head>
 <body>
 <div class="wrap">
@@ -108,6 +110,11 @@ label{font-size:12px;color:var(--muted);display:block;margin-bottom:4px}
 
   <!-- MEMBERS -->
   <div id="view-members" class="view">
+    <div class="card" style="margin-bottom:12px">
+      <label>Kis date tak fees due hai, check karo</label>
+      <input type="date" id="dueDateFilter" onchange="renderDateFilter()">
+      <div id="dateFilterResult"></div>
+    </div>
     <div class="section-title">Sabhi members</div>
     <input id="memberSearch" placeholder="Naam ya number se dhundo" oninput="render()">
     <div id="memberList"></div>
@@ -117,12 +124,17 @@ label{font-size:12px;color:var(--muted);display:block;margin-bottom:4px}
   <div id="view-add" class="view">
     <div class="section-title">Naya member join (QR se)</div>
     <div class="card center">
-      <div class="qr"></div>
+      <div class="qr" id="qrCanvas"></div>
       <div class="linkbox"><span id="joinLink">gymflow.app/join/ironpulse</span>
         <button class="btn ghost" onclick="copyLink()">Copy</button></div>
     </div>
     <div class="section-title">Ya form bharo</div>
     <div class="card">
+      <label>Photo (optional)</label>
+      <div style="display:flex;align-items:center;gap:10px;margin-bottom:8px">
+        <img id="photoPreview" src="" style="width:52px;height:52px;border-radius:50%;object-fit:cover;display:none;border:2px solid var(--border)">
+        <input type="file" id="fPhoto" accept="image/*" onchange="handlePhotoFile(this)" style="flex:1;margin-bottom:0">
+      </div>
       <label>Naam</label><input id="fName" placeholder="Rahul Sharma">
       <label>WhatsApp number</label><input id="fPhone" placeholder="98765 43210">
       <label>Plan</label>
@@ -167,6 +179,13 @@ label{font-size:12px;color:var(--muted);display:block;margin-bottom:4px}
   </div>
 </div>
 
+<div class="modalbg" id="photoModal" onclick="closePhotoModal()">
+  <div class="modal center" style="padding:10px;max-width:300px" onclick="event.stopPropagation()">
+    <img id="photoModalImg" src="" style="width:100%;border-radius:12px;display:block;margin-bottom:10px">
+    <button class="btn ghost full" onclick="closePhotoModal()">Band karo</button>
+  </div>
+</div>
+
 <script>
 const DAY = 86400000;
 let members = [];
@@ -176,6 +195,13 @@ let gymName = 'GT Fitness';
 try { const n = localStorage.getItem('gymflow_name'); if(n) gymName = n; } catch(e){}
 document.getElementById('gymNameTitle').textContent = gymName;
 document.getElementById('joinLink').textContent = 'gymflow.app/join/' + gymName.toLowerCase().replace(/[^a-z0-9]/g,'');
+try{
+  if(window.QRCode){
+    new QRCode(document.getElementById('qrCanvas'), { text: 'https://' + document.getElementById('joinLink').textContent, width:120, height:120, colorDark:'#000000', colorLight:'#ffffff' });
+  } else {
+    document.getElementById('qrCanvas').innerHTML = '<span style="font-size:11px;color:#666;padding:10px;text-align:center">QR load nahi hua, link copy karo</span>';
+  }
+}catch(e){ document.getElementById('qrCanvas').innerHTML = '<span style="font-size:11px;color:#666;padding:10px;text-align:center">QR load nahi hua, link copy karo</span>'; }
 
 function save(){ try{ localStorage.setItem('gymflow_members', JSON.stringify(members)); }catch(e){} }
 function fmtDate(ts){ return new Date(ts).toLocaleDateString('en-GB',{day:'2-digit',month:'short',year:'numeric'}); }
@@ -190,9 +216,11 @@ function showView(v){
   if(v==='add' && !editingId) document.getElementById('fDate').valueAsDate = new Date();
 }
 function openAddFresh(){
-  editingId = null;
+  editingId = null; tempPhoto = null;
   document.getElementById('fName').value=''; document.getElementById('fPhone').value='';
   document.getElementById('fPT').value='0'; document.getElementById('addBtn').textContent = 'Submit — Join karo';
+  document.getElementById('fPhoto').value='';
+  const prev = document.getElementById('photoPreview'); prev.src=''; prev.style.display='none';
   showView('add');
 }
 
@@ -200,6 +228,43 @@ function copyLink(){
   const t = document.getElementById('joinLink').textContent;
   navigator.clipboard && navigator.clipboard.writeText('https://'+t).catch(()=>{});
 }
+
+let tempPhoto = null;
+function handlePhotoFile(input){
+  const file = input.files && input.files[0]; if(!file) return;
+  const render = function(img, iw, ih){
+    const size = 480;
+    const canvas = document.createElement('canvas');
+    canvas.width = size; canvas.height = size;
+    const ctx = canvas.getContext('2d');
+    const s = Math.min(iw, ih);
+    ctx.drawImage(img, (iw-s)/2, (ih-s)/2, s, s, 0, 0, size, size);
+    tempPhoto = canvas.toDataURL('image/jpeg', 0.85);
+    const prev = document.getElementById('photoPreview');
+    prev.src = tempPhoto; prev.style.display = 'inline-block';
+  };
+  const fallback = function(){
+    const reader = new FileReader();
+    reader.onload = function(e){
+      const img = new Image();
+      img.onload = function(){ render(img, img.width, img.height); };
+      img.src = e.target.result;
+    };
+    reader.readAsDataURL(file);
+  };
+  if(window.createImageBitmap){
+    createImageBitmap(file, {imageOrientation:'from-image'}).then(function(bmp){ render(bmp, bmp.width, bmp.height); }).catch(fallback);
+  } else { fallback(); }
+}
+function avatarHTML(m){
+  return m.photo ? `<img class="avatar" src="${m.photo}" onclick="viewPhotoById(${m.id})" style="cursor:pointer">` : `<div class="avatar-ph">${(m.name||'?').trim()[0].toUpperCase()}</div>`;
+}
+function viewPhotoById(id){
+  const m = members.find(x=>x.id===id); if(!m || !m.photo) return;
+  document.getElementById('photoModalImg').src = m.photo;
+  document.getElementById('photoModal').classList.add('show');
+}
+function closePhotoModal(){ document.getElementById('photoModal').classList.remove('show'); }
 
 let editingId = null;
 function addMember(){
@@ -219,8 +284,9 @@ function addMember(){
       m.name=name; m.phone=phone; m.planDays=days; m.planLabel=planLabel; m.ptFee=ptFee; m.amount=amount;
       const newStart = new Date(dateVal).getTime();
       m.start = newStart; m.expiry = newStart + days*DAY;
+      if(tempPhoto) m.photo = tempPhoto;
     }
-    editingId=null; document.getElementById('addBtn').textContent='Submit — Join karo';
+    editingId=null; tempPhoto=null; document.getElementById('addBtn').textContent='Submit — Join karo';
     save(); showView('members'); return;
   }
 
@@ -236,11 +302,13 @@ function addMember(){
     dupe.active = true; dupe.name=name; dupe.planDays=days; dupe.planLabel=planLabel; dupe.ptFee=ptFee;
     dupe.amount=amount; dupe.start=start; dupe.expiry=expiry; dupe.ptOwed=0;
     dupe.totalPaid = (dupe.totalPaid||0) + amount;
+    if(tempPhoto) dupe.photo = tempPhoto;
     m = dupe;
   } else {
-    m = { id: Date.now(), name, phone, planDays: days, amount, ptFee, planLabel, start, expiry, active:true, totalPaid: amount, ptOwed:0 };
+    m = { id: Date.now(), name, phone, planDays: days, amount, ptFee, planLabel, start, expiry, active:true, totalPaid: amount, ptOwed:0, photo: tempPhoto };
     members.push(m);
   }
+  tempPhoto = null;
   save();
   const welcome = `${dupe?'Welcome back':'Welcome'} to ${gymName}, ${name}! 💪\n${planLabel} plan shuru ho gaya hai.${ptFee?'\nPT (Personal Trainer) bhi add hai 🏋️':''}\n📅 Start: ${fmtDate(start)}\n⏳ Expiry: ${fmtDate(expiry)}\nExpiry se pehle hum WhatsApp pe yaad dila denge 🔥`;
   document.getElementById('welcomeText').textContent = welcome;
@@ -250,12 +318,15 @@ function addMember(){
 }
 function editMember(id){
   const m = members.find(x=>x.id===id); if(!m) return;
-  editingId = id;
+  editingId = id; tempPhoto = null;
   document.getElementById('fName').value = m.name;
   document.getElementById('fPhone').value = m.phone;
   document.getElementById('fPlan').value = m.planDays+'|'+(m.amount-(m.ptFee||0));
   document.getElementById('fPT').value = m.ptFee ? String(m.ptFee) : '0';
   document.getElementById('fDate').valueAsDate = new Date(m.start);
+  document.getElementById('fPhoto').value = '';
+  const prev = document.getElementById('photoPreview');
+  if(m.photo){ prev.src = m.photo; prev.style.display='inline-block'; } else { prev.src=''; prev.style.display='none'; }
   document.getElementById('addBtn').textContent = 'Update karo';
   showView('add');
 }
@@ -276,6 +347,25 @@ function cyclesOverdue(m){
   return Math.floor((-dl)/m.planDays) + 1;
 }
 function pendingAmtFor(m){ return cyclesOverdue(m)*m.amount + (m.ptOwed||0); }
+function renderDateFilter(){
+  const val = document.getElementById('dueDateFilter').value;
+  const box = document.getElementById('dateFilterResult');
+  if(!val){ box.innerHTML=''; return; }
+  const sel = new Date(val+'T00:00:00');
+  const live = members.filter(m=>m.active!==false);
+  const list = live.filter(m=>{
+    const d = new Date(m.expiry);
+    return d.getFullYear()===sel.getFullYear() && d.getMonth()===sel.getMonth() && d.getDate()===sel.getDate();
+  });
+  box.innerHTML = list.length ? '' : '<div class="empty">Is date ko kisi ki fees due nahi.</div>';
+  list.forEach(m=>{
+    const amt = m.amount + (m.ptOwed||0);
+    box.insertAdjacentHTML('beforeend', `<div class="mcard">
+      <div style="display:flex;align-items:center;gap:10px">${avatarHTML(m)}<div><div class="name">${m.name}</div><div class="meta">expiry ${fmtDate(m.expiry)} · Pay ₹${amt}</div></div></div>
+      <button class="btn ghost" onclick="callMember('${m.phone}')">📞</button>
+    </div>`);
+  });
+}
 function markPaid(id){
   const m = members.find(x=>x.id===id); if(!m) return;
   const cycles = Math.max(1, cyclesOverdue(m));
@@ -339,7 +429,7 @@ function render(){
     const amt = pendingAmtFor(m);
     const when = dl<0 ? (cyc>1 ? `${cyc} cycle overdue` : `${-dl} din overdue`) : dl===0 ? 'Aaj expiry' : `${dl} din mein expiry`;
     rl.insertAdjacentHTML('beforeend', `<div class="mcard">
-      <div><div class="name">${m.name}</div><div class="meta">${when} · Pay ₹${amt} · ${m.phone}</div></div>
+      <div style="display:flex;align-items:center;gap:10px">${avatarHTML(m)}<div><div class="name">${m.name}</div><div class="meta">${when} · Pay ₹${amt} · ${m.phone}</div></div></div>
       <div style="display:flex;gap:6px">
         <button class="btn ghost" onclick="callMember('${m.phone}')">📞</button>
         <button class="btn accent" onclick="sendReminderWA(${m.id})">📲</button>
@@ -358,7 +448,7 @@ function render(){
       const isDue = !isLeft && cyclesOverdue(m)>0;
       const statusPill = isLeft ? `<span class="pill due">Left</span>` : `<span class="pill ${isDue?'due':'ok'}">${isDue?'Due':'Active'}</span>`;
       ml.insertAdjacentHTML('beforeend', `<div class="mcard">
-        <div><div class="name">${m.name}${m.ptFee?' <span class="pill ok" style="margin-left:4px">PT</span>':''}${m.ptOwed?` <span class="pill due" style="margin-left:4px">PT baaki ₹${m.ptOwed}</span>`:''}</div><div class="meta">${m.planLabel} ₹${m.amount} · expiry ${fmtDate(m.expiry)} · ${m.phone}</div></div>
+        <div style="display:flex;align-items:center;gap:10px">${avatarHTML(m)}<div><div class="name">${m.name}${m.ptFee?' <span class="pill ok" style="margin-left:4px">PT</span>':''}${m.ptOwed?` <span class="pill due" style="margin-left:4px">PT baaki ₹${m.ptOwed}</span>`:''}</div><div class="meta">${m.planLabel} ₹${m.amount} · expiry ${fmtDate(m.expiry)} · ${m.phone}</div></div></div>
         <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:flex-end">
           ${statusPill}
           <button class="btn ghost" onclick="callMember('${m.phone}')">📞</button>
@@ -375,7 +465,40 @@ function pushChat(text, who){
   log.insertAdjacentHTML('beforeend', `<div class="msg ${who}">${text}</div>`);
   log.scrollTop = log.scrollHeight;
 }
-let awaitingPTChoice = null;
+let awaitingPTChoice = null, awaitingMonths = null, awaitingDisambiguation = null;
+function resolvePayment(nameQuery, phoneFrag, monthsSel, ptOnly){
+  let matches = members.filter(x=>x.name.toLowerCase().includes(nameQuery.toLowerCase()));
+  if(phoneFrag) matches = matches.filter(x=>x.phone.replace(/\s/g,'').includes(phoneFrag));
+  if(matches.length === 0){
+    pushChat(`❌ "${nameQuery}" naam ka member nahi mila.`, 'bot');
+    return;
+  }
+  if(matches.length > 1){
+    const list = matches.map((x,i)=>`${i+1}) ${x.name} — ${x.phone}`).join('\n');
+    pushChat(`⚠️ ${matches.length} "${nameQuery}" mile:\n${list}\nPhone ke kam se kam 2 digits likho (jaise 22 ya 1235):`, 'bot');
+    awaitingDisambiguation = { nameQuery, monthsSel, ptOnly };
+    return;
+  }
+  const m = matches[0];
+  if(ptOnly){
+    if(!m.ptOwed){ pushChat(`${m.name} ka PT ka koi baaki nahi hai.`, 'bot'); }
+    else { settlePT(m.id); pushChat(`✅ PT ke ₹${m.ptOwed} settle ho gaye, ${m.name}.`, 'bot'); }
+    return;
+  }
+  if(monthsSel === null){
+    pushChat(`${m.name} ke liye kitne mahine ka payment mila?\nLikho "1" (₹1000) ya "3" (₹2500)`, 'bot');
+    awaitingMonths = { id: m.id };
+    return;
+  }
+  if(m.ptFee){
+    awaitingPTChoice = { id: m.id, months: monthsSel };
+    const base = monthsSel===3?2500:1000;
+    pushChat(`${m.name} ke PT bhi hai. Kitna mila?\nLikho "gym" (sirf ₹${base}) ya "dono" (₹${base+m.ptFee})`, 'bot');
+    return;
+  }
+  markPaidMonths(m.id, monthsSel);
+  pushChat(`✅ Payment mila! ${m.name} — ${monthsSel===3?'3 Month ₹2500':'1 Month ₹1000'}.\nPlan ab ${fmtDate(m.expiry)} tak renewed.`, 'bot');
+}
 function sendChat(){
   const inp = document.getElementById('chatInput');
   const text = inp.value.trim(); if(!text) return;
@@ -393,6 +516,30 @@ function sendChat(){
       pushChat(`✅ ₹${paidAmt} mila! ${m.name} ka plan ab ${fmtDate(m.expiry)} tak renewed.${onlyGym && m.ptFee ? `\nPT ke ₹${m.ptFee} abhi baaki hain (settle: paid ${m.name} pt).` : ''}`, 'bot');
       return;
     }
+    if(awaitingMonths){
+      const am = awaitingMonths;
+      const mSel = lower.includes('3') ? 3 : lower.includes('1') ? 1 : null;
+      if(mSel === null){ pushChat('Bas "1" ya "3" likho.', 'bot'); return; }
+      awaitingMonths = null;
+      const m = members.find(x=>x.id===am.id);
+      if(!m){ pushChat('Member nahi mila.', 'bot'); return; }
+      if(m.ptFee){
+        awaitingPTChoice = { id: m.id, months: mSel };
+        const base = mSel===3?2500:1000;
+        pushChat(`${m.name} ke PT bhi hai. Kitna mila?\nLikho "gym" (sirf ₹${base}) ya "dono" (₹${base+m.ptFee})`, 'bot');
+      } else {
+        markPaidMonths(m.id, mSel);
+        pushChat(`✅ Payment mila! ${m.name} — ${mSel===3?'3 Month ₹2500':'1 Month ₹1000'}.\nPlan ab ${fmtDate(m.expiry)} tak renewed.`, 'bot');
+      }
+      return;
+    }
+    if(awaitingDisambiguation){
+      const ad = awaitingDisambiguation; awaitingDisambiguation = null;
+      const digits = (text.match(/\d{2,}/) || [null])[0];
+      if(!digits){ pushChat('Phone ke digits likho (jaise 1234) ya naam wapas se shuru karo.', 'bot'); return; }
+      resolvePayment(ad.nameQuery, digits, ad.monthsSel, ad.ptOnly);
+      return;
+    }
     if(lower === 'report'){
       const live = members.filter(m=>m.active!==false);
       const active = live.length;
@@ -406,30 +553,8 @@ function sendChat(){
       let phoneFrag = null, monthsSel = null, ptOnly = false, nameQuery = raw;
       if(tokens.length>1 && last.toLowerCase()==='pt'){ ptOnly = true; nameQuery = tokens.slice(0,-1).join(' '); }
       else if(tokens.length>1 && (last==='1'||last==='3')){ monthsSel = Number(last); nameQuery = tokens.slice(0,-1).join(' '); }
-      else if(tokens.length>1 && /^\d{3,}$/.test(last)){ phoneFrag = last; nameQuery = tokens.slice(0,-1).join(' '); }
-      let matches = members.filter(x=>x.name.toLowerCase().includes(nameQuery.toLowerCase()));
-      if(phoneFrag) matches = matches.filter(x=>x.phone.replace(/\s/g,'').includes(phoneFrag));
-      if(matches.length === 0){
-        pushChat(`❌ "${nameQuery}" naam ka member nahi mila.`, 'bot');
-      } else if(matches.length > 1){
-        const list = matches.map((x,i)=>`${i+1}) ${x.name} — ${x.phone}`).join('\n');
-        const hint = matches[0].phone.replace(/\s/g,'').slice(-4);
-        pushChat(`⚠️ ${matches.length} "${nameQuery}" mile:\n${list}\nPhone ke aakhri digits bhi likho, jaise: paid ${nameQuery} ${hint}`, 'bot');
-      } else if(ptOnly){
-        const m = matches[0];
-        if(!m.ptOwed){ pushChat(`${m.name} ka PT ka koi baaki nahi hai.`, 'bot'); }
-        else { settlePT(m.id); pushChat(`✅ PT ke ₹${m.ptOwed} settle ho gaye, ${m.name}.`, 'bot'); }
-      } else if(monthsSel === null){
-        pushChat(`${matches[0].name} ke liye kitne mahine ka payment mila?\nLikho: paid ${matches[0].name} 1  (₹1000)\nya: paid ${matches[0].name} 3  (₹2500)`, 'bot');
-      } else if(matches[0].ptFee){
-        awaitingPTChoice = { id: matches[0].id, months: monthsSel };
-        const base = monthsSel===3?2500:1000;
-        pushChat(`${matches[0].name} ke PT bhi hai. Kitna mila?\nLikho "gym" (sirf ₹${base}) ya "dono" (₹${base+matches[0].ptFee})`, 'bot');
-      } else {
-        markPaidMonths(matches[0].id, monthsSel);
-        const m = matches[0];
-        pushChat(`✅ Payment mila! ${m.name} — ${monthsSel===3?'3 Month ₹2500':'1 Month ₹1000'}.\nPlan ab ${fmtDate(m.expiry)} tak renewed.`, 'bot');
-      }
+      else if(tokens.length>1 && /^\d{2,}$/.test(last)){ phoneFrag = last; nameQuery = tokens.slice(0,-1).join(' '); }
+      resolvePayment(nameQuery, phoneFrag, monthsSel, ptOnly);
     } else {
       pushChat('Commands: "report", "paid <naam> <1/3>" (payment), ya "paid <naam> pt" (sirf PT settle).', 'bot');
     }
