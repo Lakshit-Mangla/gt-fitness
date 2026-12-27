@@ -127,6 +127,10 @@ label{font-size:12px;color:var(--muted);display:block;margin-bottom:4px}
       <div class="qr" id="qrCanvas"></div>
       <div class="linkbox"><span id="joinLink">gymflow.app/join/ironpulse</span>
         <button class="btn ghost" onclick="copyLink()">Copy</button></div>
+      <div style="margin-top:10px;text-align:left">
+        <label>Apni asli website ka link (GitHub Pages wagaira)</label>
+        <input id="fSiteUrl" placeholder="https://username.github.io/repo/" onchange="saveSiteUrl()">
+      </div>
     </div>
     <div class="section-title">Ya form bharo</div>
     <div class="card">
@@ -194,14 +198,31 @@ catch(e){ members = []; }
 let gymName = 'GT Fitness';
 try { const n = localStorage.getItem('gymflow_name'); if(n) gymName = n; } catch(e){}
 document.getElementById('gymNameTitle').textContent = gymName;
-document.getElementById('joinLink').textContent = 'gymflow.app/join/' + gymName.toLowerCase().replace(/[^a-z0-9]/g,'');
-try{
-  if(window.QRCode){
-    new QRCode(document.getElementById('qrCanvas'), { text: 'https://' + document.getElementById('joinLink').textContent, width:120, height:120, colorDark:'#000000', colorLight:'#ffffff' });
-  } else {
-    document.getElementById('qrCanvas').innerHTML = '<span style="font-size:11px;color:#666;padding:10px;text-align:center">QR load nahi hua, link copy karo</span>';
-  }
-}catch(e){ document.getElementById('qrCanvas').innerHTML = '<span style="font-size:11px;color:#666;padding:10px;text-align:center">QR load nahi hua, link copy karo</span>'; }
+let siteUrl = '';
+try{ const s = localStorage.getItem('gymflow_siteurl'); if(s) siteUrl = s; }catch(e){}
+let joinUrl = '';
+function renderQR(){
+  const box = document.getElementById('qrCanvas'); box.innerHTML = '';
+  try{
+    if(window.QRCode){ new QRCode(box, { text: joinUrl, width:120, height:120, colorDark:'#000000', colorLight:'#ffffff' }); }
+    else { box.innerHTML = '<span style="font-size:11px;color:#666;padding:10px;text-align:center">QR load nahi hua, link copy karo</span>'; }
+  }catch(e){ box.innerHTML = '<span style="font-size:11px;color:#666;padding:10px;text-align:center">QR load nahi hua, link copy karo</span>'; }
+}
+function updateJoinLink(){
+  const slug = gymName.toLowerCase().replace(/[^a-z0-9]/g,'');
+  joinUrl = siteUrl || ('https://gymflow.app/join/' + slug);
+  document.getElementById('joinLink').textContent = joinUrl.replace(/^https?:\/\//,'');
+  renderQR();
+}
+function saveSiteUrl(){
+  let v = document.getElementById('fSiteUrl').value.trim();
+  if(v && !/^https?:\/\//i.test(v)) v = 'https://' + v;
+  siteUrl = v;
+  try{ localStorage.setItem('gymflow_siteurl', v); }catch(e){}
+  updateJoinLink();
+}
+document.getElementById('fSiteUrl').value = siteUrl;
+updateJoinLink();
 
 function save(){ try{ localStorage.setItem('gymflow_members', JSON.stringify(members)); }catch(e){} }
 function fmtDate(ts){ return new Date(ts).toLocaleDateString('en-GB',{day:'2-digit',month:'short',year:'numeric'}); }
@@ -225,8 +246,7 @@ function openAddFresh(){
 }
 
 function copyLink(){
-  const t = document.getElementById('joinLink').textContent;
-  navigator.clipboard && navigator.clipboard.writeText('https://'+t).catch(()=>{});
+  navigator.clipboard && navigator.clipboard.writeText(joinUrl).catch(()=>{});
 }
 
 let tempPhoto = null;
