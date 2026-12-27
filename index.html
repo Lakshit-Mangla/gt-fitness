@@ -198,7 +198,7 @@ catch(e){ members = []; }
 let gymName = 'GT Fitness';
 try { const n = localStorage.getItem('gymflow_name'); if(n) gymName = n; } catch(e){}
 document.getElementById('gymNameTitle').textContent = gymName;
-let siteUrl = '';
+let siteUrl = 'https://lakshit-mangla.github.io/gt-fitness/';
 try{ const s = localStorage.getItem('gymflow_siteurl'); if(s) siteUrl = s; }catch(e){}
 let joinUrl = '';
 function renderQR(){
@@ -210,7 +210,7 @@ function renderQR(){
 }
 function updateJoinLink(){
   const slug = gymName.toLowerCase().replace(/[^a-z0-9]/g,'');
-  joinUrl = siteUrl || ('https://gymflow.app/join/' + slug);
+  joinUrl = siteUrl || ('https://lakshit-mangla.github.io/gt-fitness/');
   document.getElementById('joinLink').textContent = joinUrl.replace(/^https?:\/\//,'');
   renderQR();
 }
