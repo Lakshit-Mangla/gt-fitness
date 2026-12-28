@@ -89,11 +89,18 @@ label{font-size:12px;color:var(--muted);display:block;margin-bottom:4px}
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 </head>
 <body>
+<div id="ownerApp">
 <div class="wrap">
   <header>
-    <h1 id="gymNameTitle">GymFlow</h1>
+    <h1 id="gymNameTitle" onclick="onTitleTap()">GymFlow</h1>
     <div class="live"><span class="dot"></span>LIVE</div>
   </header>
+  <div id="ownerSettings" class="card" style="display:none;margin-bottom:14px">
+    <label>Owner ka WhatsApp number (join requests yahan aayenge)</label>
+    <input id="fOwnerPhone" placeholder="98765 43210" onchange="saveOwnerPhone()">
+    <label>Apni asli website ka link (GitHub Pages wagaira)</label>
+    <input id="fSiteUrl" placeholder="https://username.github.io/repo/" onchange="saveSiteUrl()">
+  </div>
 
   <!-- DASHBOARD -->
   <div id="view-dash" class="view active">
@@ -127,10 +134,6 @@ label{font-size:12px;color:var(--muted);display:block;margin-bottom:4px}
       <div class="qr" id="qrCanvas"></div>
       <div class="linkbox"><span id="joinLink">gymflow.app/join/ironpulse</span>
         <button class="btn ghost" onclick="copyLink()">Copy</button></div>
-      <div style="margin-top:10px;text-align:left">
-        <label>Apni asli website ka link (GitHub Pages wagaira)</label>
-        <input id="fSiteUrl" placeholder="https://username.github.io/repo/" onchange="saveSiteUrl()">
-      </div>
     </div>
     <div class="section-title">Ya form bharo</div>
     <div class="card">
@@ -189,6 +192,32 @@ label{font-size:12px;color:var(--muted);display:block;margin-bottom:4px}
     <button class="btn ghost full" onclick="closePhotoModal()">Band karo</button>
   </div>
 </div>
+</div>
+
+<div id="joinApp" style="display:none">
+  <div class="wrap" style="padding-top:50px">
+    <div class="center" style="margin-bottom:20px">
+      <h1 id="joinGymName" style="font-size:22px">Gym</h1>
+      <div style="color:var(--muted);font-size:13px">Naye member ke liye join form</div>
+    </div>
+    <div class="card">
+      <label>Naam</label><input id="jName" placeholder="Rahul Sharma">
+      <label>WhatsApp number</label><input id="jPhone" placeholder="98765 43210">
+      <label>Plan</label>
+      <select id="jPlan">
+        <option value="30|1000">1 Month ₹1000</option>
+        <option value="90|2500">3 Months (ek saath) ₹2500</option>
+      </select>
+      <label>Personal Trainer (PT)?</label>
+      <select id="jPT">
+        <option value="0">Nahi</option>
+        <option value="1000">Haan — +₹1000</option>
+      </select>
+      <button class="btn green full" onclick="submitJoinRequest()">Request bhejo</button>
+      <div id="joinMsg" style="margin-top:10px;font-size:13px;color:var(--muted)"></div>
+    </div>
+  </div>
+</div>
 
 <script>
 const DAY = 86400000;
@@ -209,8 +238,8 @@ function renderQR(){
   }catch(e){ box.innerHTML = '<span style="font-size:11px;color:#666;padding:10px;text-align:center">QR load nahi hua, link copy karo</span>'; }
 }
 function updateJoinLink(){
-  const slug = gymName.toLowerCase().replace(/[^a-z0-9]/g,'');
-  joinUrl = siteUrl || ('https://lakshit-mangla.github.io/gt-fitness/');
+  const base = siteUrl || 'https://lakshit-mangla.github.io/gt-fitness/';
+  joinUrl = base.replace(/#.*/,'') + '#join';
   document.getElementById('joinLink').textContent = joinUrl.replace(/^https?:\/\//,'');
   renderQR();
 }
@@ -221,8 +250,48 @@ function saveSiteUrl(){
   try{ localStorage.setItem('gymflow_siteurl', v); }catch(e){}
   updateJoinLink();
 }
+let ownerPhone = '';
+try{ ownerPhone = localStorage.getItem('gymflow_ownerphone') || ''; }catch(e){}
+function saveOwnerPhone(){
+  ownerPhone = document.getElementById('fOwnerPhone').value.trim();
+  try{ localStorage.setItem('gymflow_ownerphone', ownerPhone); }catch(e){}
+}
+let titleTapCount = 0, titleTapTimer = null;
+function onTitleTap(){
+  titleTapCount++;
+  clearTimeout(titleTapTimer);
+  titleTapTimer = setTimeout(()=>{ titleTapCount = 0; }, 1500);
+  if(titleTapCount >= 5){
+    titleTapCount = 0;
+    const p = document.getElementById('ownerSettings');
+    p.style.display = p.style.display === 'none' ? 'block' : 'none';
+  }
+}
+document.getElementById('fOwnerPhone').value = ownerPhone;
 document.getElementById('fSiteUrl').value = siteUrl;
 updateJoinLink();
+if(location.hash.indexOf('#join') === 0){
+  document.getElementById('ownerApp').style.display = 'none';
+  document.getElementById('joinApp').style.display = 'block';
+  document.getElementById('joinGymName').textContent = gymName;
+}
+function submitJoinRequest(){
+  const name = document.getElementById('jName').value.trim();
+  const phone = document.getElementById('jPhone').value.trim();
+  const box = document.getElementById('joinMsg');
+  if(!name || !phone){ box.textContent = 'Naam aur number dono bharo.'; return; }
+  const [days, baseAmt] = document.getElementById('jPlan').value.split('|').map(Number);
+  const ptFee = Number(document.getElementById('jPT').value) || 0;
+  const planLabel = days===30 ? '1 Month' : '3 Month';
+  const amount = baseAmt + ptFee;
+  const msg = `Naya join request!\nGym: ${gymName}\nNaam: ${name}\nNumber: ${phone}\nPlan: ${planLabel} \u20b9${amount}${ptFee?' (PT included)':''}`;
+  if(ownerPhone){
+    sendWA(ownerPhone, msg);
+    box.textContent = 'WhatsApp khul raha hai — message send kar do, gym owner ko request mil jaayegi.';
+  } else {
+    box.textContent = 'Gym ka WhatsApp number set nahi hai abhi. Seedha gym se baat kar lo: ' + name + ', ' + phone + ', ' + planLabel + ' ₹' + amount;
+  }
+}
 
 function save(){ try{ localStorage.setItem('gymflow_members', JSON.stringify(members)); }catch(e){} }
 function fmtDate(ts){ return new Date(ts).toLocaleDateString('en-GB',{day:'2-digit',month:'short',year:'numeric'}); }
@@ -372,24 +441,35 @@ function renderDateFilter(){
   const box = document.getElementById('dateFilterResult');
   if(!val){ box.innerHTML=''; return; }
   const sel = new Date(val+'T00:00:00');
+  const sameDay = (ts)=>{ const d=new Date(ts); return d.getFullYear()===sel.getFullYear() && d.getMonth()===sel.getMonth() && d.getDate()===sel.getDate(); };
   const live = members.filter(m=>m.active!==false);
-  const list = live.filter(m=>{
-    const d = new Date(m.expiry);
-    return d.getFullYear()===sel.getFullYear() && d.getMonth()===sel.getMonth() && d.getDate()===sel.getDate();
-  });
-  box.innerHTML = list.length ? '' : '<div class="empty">Is date ko kisi ki fees due nahi.</div>';
-  list.forEach(m=>{
+  const dueList = live.filter(m=>sameDay(m.expiry));
+  const paidList = members.filter(m=>(m.paymentHistory||[]).some(p=>sameDay(p.date)));
+  let html = '<div class="section-title" style="margin-top:0">Is din due</div>';
+  html += dueList.length ? '' : '<div class="empty">Is date ko kisi ki fees due nahi.</div>';
+  dueList.forEach(m=>{
     const amt = m.amount + (m.ptOwed||0);
-    box.insertAdjacentHTML('beforeend', `<div class="mcard">
+    html += `<div class="mcard">
       <div style="display:flex;align-items:center;gap:10px">${avatarHTML(m)}<div><div class="name">${m.name}</div><div class="meta">expiry ${fmtDate(m.expiry)} · Pay ₹${amt}</div></div></div>
       <button class="btn ghost" onclick="callMember('${m.phone}')">📞</button>
-    </div>`);
+    </div>`;
   });
+  html += '<div class="section-title" style="margin-top:14px">Is din paid</div>';
+  html += paidList.length ? '' : '<div class="empty">Is din kisi ne payment nahi kiya.</div>';
+  paidList.forEach(m=>{
+    const paidToday = (m.paymentHistory||[]).filter(p=>sameDay(p.date)).reduce((s,p)=>s+p.amount,0);
+    html += `<div class="mcard">
+      <div style="display:flex;align-items:center;gap:10px">${avatarHTML(m)}<div><div class="name">${m.name}</div><div class="meta">Diya: ₹${paidToday}</div></div></div>
+    </div>`;
+  });
+  box.innerHTML = html;
 }
 function markPaid(id){
   const m = members.find(x=>x.id===id); if(!m) return;
   const cycles = Math.max(1, cyclesOverdue(m));
-  m.totalPaid = (m.totalPaid||0) + m.amount*cycles;
+  const amt = m.amount*cycles;
+  m.totalPaid = (m.totalPaid||0) + amt;
+  m.paymentHistory = m.paymentHistory || []; m.paymentHistory.push({date: Date.now(), amount: amt});
   m.expiry = m.expiry + m.planDays*cycles*DAY; save(); render();
 }
 function markPaidMonths(id, months, paidAmt){
@@ -402,11 +482,14 @@ function markPaidMonths(id, months, paidAmt){
   m.amount = full;
   if(amtPaid < full) m.ptOwed = (m.ptOwed||0) + (full-amtPaid);
   m.totalPaid = (m.totalPaid||0) + amtPaid;
+  m.paymentHistory = m.paymentHistory || []; m.paymentHistory.push({date: Date.now(), amount: amtPaid});
   m.expiry = m.expiry + days*DAY; save(); render();
 }
 function settlePT(id){
   const m = members.find(x=>x.id===id); if(!m || !m.ptOwed) return;
-  m.totalPaid = (m.totalPaid||0) + m.ptOwed; m.ptOwed = 0; save(); render();
+  m.totalPaid = (m.totalPaid||0) + m.ptOwed;
+  m.paymentHistory = m.paymentHistory || []; m.paymentHistory.push({date: Date.now(), amount: m.ptOwed});
+  m.ptOwed = 0; save(); render();
 }
 function callMember(phone){ window.location.href = 'tel:' + phone.replace(/\s/g,''); }
 function waLink(phone, text){
@@ -425,7 +508,15 @@ function sendReminderWA(id){
   sendWA(m.phone, msg);
 }
 
+function autoDeactivateOverdue(){
+  let changed = false;
+  members.forEach(m=>{
+    if(m.active!==false && daysLeft(m.expiry) < -30){ m.active = false; changed = true; }
+  });
+  if(changed) save();
+}
 function render(){
+  autoDeactivateOverdue();
   const live = members.filter(m=>m.active!==false);
   const active = live.length;
   const due = live.filter(m=>cyclesOverdue(m) > 0);
